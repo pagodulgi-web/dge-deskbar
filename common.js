@@ -25,6 +25,8 @@ function ask(text, ...choices) {
   });
 }
 
+const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); });
+
 // ---- 아래쪽 메뉴 ----
 const NAV = { meal: '식단', eat: '식당', duty: '당직', phone: '전화', work: '업무', board: '게시판' };
 const navHtml = now => Object.entries(NAV).map(([k, n]) => `<a href="${k === 'board' ? 'board.html' : './#' + k}" data-nav="${k}" ${k === now ? 'aria-current="page"' : ''}>${svg(k)}${n}</a>`).join('');
