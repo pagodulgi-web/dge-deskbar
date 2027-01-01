@@ -157,7 +157,7 @@ const TABS = {
   work: ['업무분장표', '하는 일이나 이름으로 찾아보세요', 'ill_work'],
   set: ['자료 관리', '이 휴대폰에 저장된 자료', '']
 };
-const view = { tab: 'meal', month: false, q: '', limit: 60, group: '', org: '*', dept: '', day: null, week: null, dutyMonth: null, open: new Set(), tasteOpen: false };
+const view = { tab: 'meal', month: false, q: '', limit: 60, group: '', org: '본청', dept: '', day: null, week: null, dutyMonth: null, open: new Set(), tasteOpen: false };
 const words = () => view.q.toLowerCase().split(/\s+/).filter(Boolean);
 /** 231-0183은 10183, 232-0183은 20183처럼 내선 5자리(국번 끝자리 + 뒤 4자리)로도 찾는다. */
 const ext = s => ((s || '').match(/\d-\d{4}(?!\d)/g) || []).map(n => n.replace('-', '')).join(' ');
@@ -230,7 +230,7 @@ const pages = {
     <p class="muted"><b class="k1">파견교사·수습전문직</b> &nbsp; <b class="k2">교육공무직</b></p><div id="body"></div>${notes(table.phone)}`,
   work() {
     const orgs = [...new Set(table.work.rows.map(r => r['기관']))];
-    if (orgs.length < 2) view.org = orgs[0]; else if (!orgs.includes(view.org)) view.org = '*';
+    if (orgs.length < 2 || view.org !== '*' && !orgs.includes(view.org)) view.org = orgs[0];
     return `<div class="bar">${search('담당업무, 이름, 부서로 검색')}</div><div class="bar">${orgs.length > 1 ? `<select id="org" aria-label="기관">${orgs.map(o => `<option ${o === view.org ? 'selected' : ''}>${esc(o)}</option>`).join('')}<option value="*" ${view.org === '*' ? 'selected' : ''}>본청·지원청 전체</option></select>` : ''}<span class="chip basis" id="basis"></span></div>
       ${groupChips(table.work.rows.filter(inOrg))}<div id="body"></div>${notes(table.work)}`;
   },
