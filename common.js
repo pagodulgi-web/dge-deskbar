@@ -26,5 +26,6 @@ function ask(text, ...choices) {
 }
 
 // ---- 아래쪽 메뉴 ----
-const NAV = { meal: '식단', eat: '식당', duty: '당직', phone: '전화', work: '업무', board: '게시판' };
-const navHtml = now => Object.entries(NAV).map(([k, n]) => `<a href="${k === 'board' ? 'board.html' : './#' + k}" data-nav="${k}" ${k === now ? 'aria-current="page"' : ''}>${svg(k)}${n}</a>`).join('');
+const NAV = { meal: '식단', eat: '식당', duty: '당직', phone: '전화', work: '업무', board: '게시판', game: '게임' };
+const LINK = { board: 'board.html', game: 'https://pagodulgi-web.github.io/edulife/' };   // 다른 페이지로 여는 메뉴. 게임은 웹에만 두고 새 창으로 연다
+const navHtml = now => Object.entries(NAV).map(([k, n]) => `<a href="${LINK[k] || './#' + k}" ${k === 'game' ? 'target="_blank" rel="noopener" aria-label="게임, 새 창으로 열기"' : ''} data-nav="${k}" ${k === now ? 'aria-current="page"' : ''}>${svg(k)}${n}</a>`).join('');

@@ -369,7 +369,7 @@ const acts = {
 };
 document.addEventListener('click', e => {
   const n = e.target.closest('[data-nav]');
-  if (n && n.dataset.nav !== 'board') { e.preventDefault(); history.replaceState(null, '', './'); acts.tab(n.dataset.nav); }
+  if (n && !LINK[n.dataset.nav]) { e.preventDefault(); history.replaceState(null, '', './'); acts.tab(n.dataset.nav); }
 });
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) acts[b.dataset.act](b.dataset.v, Number(b.dataset.n), b); });
 document.addEventListener('input', e => {
@@ -386,7 +386,7 @@ $('#file').addEventListener('change', async e => { const f = [...e.target.files]
 (async () => {
   const from = location.hash.slice(1);   // 게시판에서 메뉴를 눌러 돌아온 경우
   if (from === 'load') { view.tab = 'set'; history.replaceState(null, '', './'); }
-  if (from in NAV) { view.tab = from; history.replaceState(null, '', './'); }
+  if (from in NAV && !LINK[from]) { view.tab = from; history.replaceState(null, '', './'); }
   for (const k in STAFF) loadStaff(k);
   const a = store.get('taste'), b = store.get('log');
   if (a) readTaste(parse(a), false);
