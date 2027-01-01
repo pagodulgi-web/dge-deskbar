@@ -240,6 +240,13 @@ const pages = {
     <section class="card"><h2>홈 화면에 추가</h2><p class="muted">아이폰은 사파리의 공유 버튼에서 "홈 화면에 추가", 안드로이드는 크롬 메뉴에서 "홈 화면에 추가"를 누르면 앱처럼 열립니다. 아이폰은 홈 화면에 추가한 앱에서 자료를 불러와야 오래 남습니다. 추가하지 않고 사파리로만 쓰면 한동안 열지 않았을 때 저장한 자료가 지워질 수 있습니다.</p></section>`
 };
 const groupChips = rows => `<div class="chips">${['', ...new Set(rows.map(r => r['부서']))].map(d => `<button data-act="group" data-v="${esc(d)}" class="${d === view.group ? 'on' : ''}">${esc(d || '전체')}</button>`).join('')}</div>`;
+// 네이버지도 칸에 가게 고유번호나 공유 링크가 있으면 그 가게로 바로, 없으면 상호로 검색
+const naverMap = (v, name) => {
+  v = (v || '').trim();
+  return /^\d+$/.test(v) ? `https://m.place.naver.com/place/${v}/home`
+    : /^https:\/\/(naver\.me|([a-z0-9-]+\.)*naver\.com)\/[^\s"'<>]*$/i.test(v) ? v
+    : 'https://map.naver.com/p/search/' + encodeURIComponent('대구 수성구 ' + name.replace(/\(.*?\)/g, '').trim());
+};
 const match = (r, ...extra) => { const s = (Object.values(r).join(' ') + ' ' + extra.join(' ')).toLowerCase(); return words().every(w => s.includes(w)); };
 
 // 당직
@@ -289,12 +296,12 @@ const lists = {
   eat() {
     eatChips();
     const e = r => log.map.get(eatKey(r['상호명'])) || { meal: false, star: false, memo: '' };
-    const rows = table.eat.rows.filter(r => (!view.group || (view.group === '즐겨찾기' ? e(r).star : view.group === '매식식당' ? e(r).meal : view.group === '메모 있음' ? e(r).memo : r['분류'] === view.group)) && match({ ...r, 비고: '', 정보확인수준: '', 네이버대조: '' }, e(r).memo)); // 출처와 확인 기록은 보이지 않으니 찾지도 않는다
+    const rows = table.eat.rows.filter(r => (!view.group || (view.group === '즐겨찾기' ? e(r).star : view.group === '매식식당' ? e(r).meal : view.group === '메모 있음' ? e(r).memo : r['분류'] === view.group)) && match({ ...r, 비고: '', 정보확인수준: '', 네이버대조: '', 네이버지도: '' }, e(r).memo)); // 출처와 확인 기록은 보이지 않으니 찾지도 않는다
     return `<p class="count">${rows.length}곳</p>` + (rows.map(r => {
       const g = k => r[k], m = e(r), unknown = g('영업시간') === '미확인', closed = g('영업시간') === '휴업', num = dial(g('전화번호'));
       const off = g('휴무일').replace('(출처별 상이)', '').replace(/^출처별 상이\((.*)\)$/, (_, d) => d.replace('/', ' 또는 '));
       const hours = unknown || closed ? '' : `${g('영업요일')} ${g('영업시간')}${!off ? '' : off === '정보상 없음' ? ' · 휴무 정보 없음' : ' · 휴무 ' + off}${['', '-'].includes(g('브레이크타임')) ? '' : ' · 브레이크타임 ' + g('브레이크타임')}`;
-      const map = 'https://map.naver.com/p/search/' + encodeURIComponent('대구 수성구 ' + g('상호명').replace(/\(.*?\)/g, '').trim());
+      const map = naverMap(g('네이버지도'), g('상호명'));
       return `<section class="card eat ${m.meal ? 'on' : ''}"><button class="star" data-act="star" data-v="${esc(g('상호명'))}" aria-pressed="${m.star}" aria-label="${esc(g('상호명'))} 즐겨찾기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 6 6.5.8-4.8 4.5 1.3 6.5L12 17.4l-5.8 3.2 1.3-6.5L2.7 9.6l6.5-.8z"/></svg></button><h2>${hl(g('상호명'))}</h2><span class="chip">${hl(g('분류'))}</span> ${unknown ? '<span class="chip warn">영업시간 미확인</span>' : ''}${closed ? '<span class="chip warn">휴업 중</span>' : ''} <span class="muted">도보 ${esc(g('도보시간'))}분 (${esc(g('도보거리'))}m)</span>
         <p class="row">${hl(g('주메뉴'))}</p>${hours ? `<p class="row muted">${hl(hours)}</p>` : ''}<p class="muted">${g('주소') === '미확인' ? '주소 미확인' : hl(g('주소'))}</p>
         <div class="acts"><button class="btn ${m.meal ? 'on' : ''}" data-act="meal" data-v="${esc(g('상호명'))}" aria-pressed="${m.meal}">${m.meal ? '✓ ' : ''}매식식당</button>${num ? `<a class="btn" href="tel:${num}">${esc(g('전화번호'))}</a>` : ''}<a class="btn" href="${map}" target="_blank" rel="noopener noreferrer">네이버지도</a></div>
