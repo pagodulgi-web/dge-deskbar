@@ -157,13 +157,15 @@ const TABS = {
   work: ['업무분장표', '하는 일이나 이름으로 찾아보세요', 'ill_work'],
   set: ['자료 관리', '이 휴대폰에 저장된 자료', '']
 };
-const view = { tab: 'meal', month: false, q: '', limit: 60, group: '', org: '본청', dept: '', day: null, week: null, dutyMonth: null, open: new Set(), tasteOpen: false };
+const view = { tab: 'meal', month: false, q: '', limit: 60, group: '', org: '*', dept: '', day: null, week: null, dutyMonth: null, open: new Set(), tasteOpen: false };
 const words = () => view.q.toLowerCase().split(/\s+/).filter(Boolean);
-/** 본청 번호 231-0183은 내선 10183으로도 찾는다. */
-const ext = s => ((s || '').match(/\b231-\d{4}\b/g) || []).map(n => '1' + n.slice(4)).join(' ');
+/** 231-0183은 10183, 232-0183은 20183처럼 내선 5자리(국번 끝자리 + 뒤 4자리)로도 찾는다. */
+const ext = s => ((s || '').match(/\d-\d{4}(?!\d)/g) || []).map(n => n.replace('-', '')).join(' ');
+/** 고른 기관의 행인지. '*'는 본청과 모든 지원청 */
+const inOrg = r => view.org === '*' || r['기관'] === view.org;
 /** 검색어를 노란색으로 표시한 안전한 HTML */
 function hl(s) {
-  const w = words().flatMap(x => /^1\d{4}$/.test(x) ? [x, '231-' + x.slice(1)] : [x]).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const w = words().flatMap(x => /^\d{5}$/.test(x) ? [x, `\\d*${x[0]}-${x.slice(1)}`] : [x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')]);
   if (!w.length) return esc(s);
   return s.split(new RegExp(`(${w.join('|')})`, 'i')).map((x, i) => i % 2 ? `<mark>${esc(x)}</mark>` : esc(x)).join('');
 }
@@ -228,9 +230,9 @@ const pages = {
     <p class="muted"><b class="k1">파견교사·수습전문직</b> &nbsp; <b class="k2">교육공무직</b></p><div id="body"></div>${notes(table.phone)}`,
   work() {
     const orgs = [...new Set(table.work.rows.map(r => r['기관']))];
-    if (!orgs.includes(view.org)) view.org = orgs[0];
-    return `<div class="bar">${search('담당업무, 이름, 부서로 검색')}</div><div class="bar">${orgs.length > 1 ? `<select id="org" aria-label="기관">${orgs.map(o => `<option ${o === view.org ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>` : ''}<span class="chip basis" id="basis"></span></div>
-      ${groupChips(table.work.rows.filter(r => r['기관'] === view.org))}<div id="body"></div>${notes(table.work)}`;
+    if (orgs.length < 2) view.org = orgs[0]; else if (!orgs.includes(view.org)) view.org = '*';
+    return `<div class="bar">${search('담당업무, 이름, 부서로 검색')}</div><div class="bar">${orgs.length > 1 ? `<select id="org" aria-label="기관">${orgs.map(o => `<option ${o === view.org ? 'selected' : ''}>${esc(o)}</option>`).join('')}<option value="*" ${view.org === '*' ? 'selected' : ''}>본청·지원청 전체</option></select>` : ''}<span class="chip basis" id="basis"></span></div>
+      ${groupChips(table.work.rows.filter(inOrg))}<div id="body"></div>${notes(table.work)}`;
   },
   set: () => `<section class="card"><h2>직원 자료</h2>${Object.entries(STAFF).map(([k, n]) => `<div class="state"><span>${n}</span><b>${table[k] ? `${table[k].rows.length}건` : '없음'}</b></div>`).join('')}
     <p class="muted sub">불러온 자료는 이 휴대폰에만 저장되며 인터넷으로 보내지 않습니다. 휴대폰을 남에게 줄 때는 먼저 지워 주세요.</p>
@@ -321,11 +323,11 @@ const lists = {
     }).join('') + more(rows.length);
   },
   work() {
-    const all = !!view.q.trim(), rows = table.work.rows.filter(r => (all || r['기관'] === view.org && (!view.group || r['부서'] === view.group)) && match(r, ext(r['전화번호']))); let g = '';
-    const dates = new Map([...new Set(table.work.rows.map(r => r['기관']))].map(o => [o, basis(o)])), mixed = all && new Set(dates.values()).size > 1;
-    $('#basis').textContent = '기준일자 ' + (mixed ? '기관별로 다름' : dates.get(view.org));
-    return `<p class="count">${all ? '모든 기관에서 ' : ''}${rows.length}건</p>` + rows.slice(0, view.limit).map(r => {
-      const head = [all ? r['기관'] + (mixed ? `(${dates.get(r['기관'])})` : '') : '', r['부서'], r['담당']].filter(Boolean).join(' · '), s = head === g ? '' : `<h2 class="group">${hl(head)}</h2>`; g = head;
+    const all = !!view.q.trim(), rows = table.work.rows.filter(r => inOrg(r) && (all || !view.group || r['부서'] === view.group) && match(r, ext(r['전화번호']))); let g = '';
+    const dates = new Map([...new Set(table.work.rows.map(r => r['기관']))].map(o => [o, basis(o)])), every = view.org === '*', mixed = every && new Set(dates.values()).size > 1;
+    $('#basis').textContent = '기준일자 ' + (mixed ? '기관별로 다름' : dates.get(every ? table.work.rows[0]['기관'] : view.org));
+    return `<p class="count">${all && every ? '모든 기관에서 ' : ''}${rows.length}건</p>` + rows.slice(0, view.limit).map(r => {
+      const head = [every ? r['기관'] + (mixed ? `(${dates.get(r['기관'])})` : '') : '', r['부서'], r['담당']].filter(Boolean).join(' · '), s = head === g ? '' : `<h2 class="group">${hl(head)}</h2>`; g = head;
       const id = [r['기관'], r['부서'], r['담당'], r['성명'], r['담당업무']].join('|'), open = view.open.has(id), text = r['담당업무'];
       // 접혀 있을 때도 찾은 줄이 보이게 앞으로 옮긴다
       const lines = text.split('\n'), cut = !open && all ? [...lines.filter(l => words().some(w => l.toLowerCase().includes(w))), ...lines.filter(l => !words().some(w => l.toLowerCase().includes(w)))].join('\n') : text;
@@ -378,7 +380,7 @@ document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'q') { view.q = t.value; view.limit = 60; body(); }
   else if (t.id === 'dept') { view.dept = t.value; body(); }
-  else if (t.id === 'org') { view.org = t.value; view.group = ''; view.q = ''; view.limit = 60; render(); }
+  else if (t.id === 'org') { view.org = t.value; view.group = ''; view.limit = 60; render(); }
   else if (t.dataset.memo) { setLog(t.dataset.memo, { memo: t.value.trim() }); eatChips(); }
 });
 document.addEventListener('toggle', e => { if (e.target.id === 'taste') view.tasteOpen = e.target.open; }, true);
