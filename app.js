@@ -159,9 +159,11 @@ const TABS = {
 };
 const view = { tab: 'meal', month: false, q: '', limit: 60, group: '', org: '본청', dept: '', day: null, week: null, dutyMonth: null, open: new Set(), tasteOpen: false };
 const words = () => view.q.toLowerCase().split(/\s+/).filter(Boolean);
+/** 본청 번호 231-0183은 내선 10183으로도 찾는다. */
+const ext = s => ((s || '').match(/\b231-\d{4}\b/g) || []).map(n => '1' + n.slice(4)).join(' ');
 /** 검색어를 노란색으로 표시한 안전한 HTML */
 function hl(s) {
-  const w = words().map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const w = words().flatMap(x => /^1\d{4}$/.test(x) ? [x, '231-' + x.slice(1)] : [x]).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
   if (!w.length) return esc(s);
   return s.split(new RegExp(`(${w.join('|')})`, 'i')).map((x, i) => i % 2 ? `<mark>${esc(x)}</mark>` : esc(x)).join('');
 }
@@ -319,7 +321,7 @@ const lists = {
     }).join('') + more(rows.length);
   },
   work() {
-    const all = !!view.q.trim(), rows = table.work.rows.filter(r => (all || r['기관'] === view.org && (!view.group || r['부서'] === view.group)) && match(r)); let g = '';
+    const all = !!view.q.trim(), rows = table.work.rows.filter(r => (all || r['기관'] === view.org && (!view.group || r['부서'] === view.group)) && match(r, ext(r['전화번호']))); let g = '';
     const dates = new Map([...new Set(table.work.rows.map(r => r['기관']))].map(o => [o, basis(o)])), mixed = all && new Set(dates.values()).size > 1;
     $('#basis').textContent = '기준일자 ' + (mixed ? '기관별로 다름' : dates.get(view.org));
     return `<p class="count">${all ? '모든 기관에서 ' : ''}${rows.length}건</p>` + rows.slice(0, view.limit).map(r => {
