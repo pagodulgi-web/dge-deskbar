@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- 이 페이지는 자기 주소 말고는 어디에도 연결할 수 없다. 불러온 직원 자료가 밖으로 나가지 않게 하는 장치이므로 지우지 말 것. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#f6f8fc">
+<title>대구광역시교육청 데스크바</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="head"></header>
+<main id="main"><p class="empty">불러오는 중입니다</p></main>
+<nav id="tabs" aria-label="메뉴"></nav>
+<div id="toast" role="status"></div>
+<dialog id="ask"></dialog>
+<input type="file" id="file" accept=".csv,text/csv,text/comma-separated-values,text/plain" multiple hidden>
+<noscript>자바스크립트를 켜야 볼 수 있습니다.</noscript>
+<script src="icons.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
