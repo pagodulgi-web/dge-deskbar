@@ -105,7 +105,7 @@ function render() {
         <button class="btn main wide">들어가기</button></form>`
     : `<form class="card" id="write"><input class="search wide by" id="by" maxlength="${NAME}" placeholder="이름 (비워 두면 익명)" aria-label="이름, ${NAME}자까지. 비워 두면 익명" autocomplete="off"><textarea id="text" rows="3" maxlength="${MAX}" placeholder="하고 싶은 말을 적어 주세요" aria-label="글 내용"></textarea>
         <div class="foot"><span class="muted" id="left">0 / ${MAX}</span><button class="btn main" id="send">올리기</button></div>
-        <p class="muted">이름은 글마다 마음대로 정할 수 있습니다. 다른 사람의 이름을 쓰거나 연락처, 헐뜯는 말을 적지 마세요. 글은 구글 서버에 저장되며, 그 서버에는 접속 기록이 남을 수 있습니다.</p></form>
+        <p class="muted">이름은 글마다 마음대로 정할 수 있습니다. 다른 사람의 이름을 쓰거나 연락처, 헐뜯는 말을 적지 마세요.</p></form>
       <div class="bar"><span class="grow count">최근 ${DAYS}일 글</span><button class="btn" data-act="reload">새로고침</button><button class="btn" data-act="leave">나가기</button></div>
       ${admin ? `<div class="card"><b>관리자</b><p class="muted">모든 글을 지울 수 있습니다. ${DAYS}일이 지난 글은 화면에서만 숨겨지므로, 아래 버튼으로 서버에서도 지워 주세요.</p><button class="btn" data-act="purge">${DAYS}일 지난 글 지우기</button></div>` : ''}
       <div id="list"><p class="empty">불러오는 중입니다</p></div>`;
