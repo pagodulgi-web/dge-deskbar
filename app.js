@@ -1,5 +1,8 @@
 'use strict';
 const key = s => s.replace(/\s+/g, '');
+// 2027. 1. 1. 확인하며 바뀐 상호(옛 이름 → 새 이름). 옛 이름으로 남긴 체크와 메모를 잇는다. PC판 Eatery.cs와 같아야 한다.
+const RENAMED = new Map([['소풍김밥', '소풍'], ['윤봉근생돼지고기', '윤봉근생돼지고기전문점'], ['본도시락', '본도시락대구수성점'], ['울진참가자미회수성점', '울진참가자미'], ['남다른감자탕', '남다른감자탕수성점'], ['명인갈비살대구수성점', '이가네명인갈비살수성점'], ['일리아나(illiana)', '일리아나'], ['미성가(추정)', '미성가']]);
+const eatKey = s => RENAMED.get(key(s)) || key(s);
 const WEEK = '일월화수목금토';
 const pad = n => String(n).padStart(2, '0');
 const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -77,7 +80,7 @@ function readTaste(t, merge) {
 }
 function readLog(t, merge) {
   const next = new Map();
-  for (const r of t.rows) if (r['상호명'] && (r['매식식당'] || r['메모'])) next.set(key(r['상호명']), { name: r['상호명'], meal: !!r['매식식당'], memo: r['메모'] });
+  for (const r of t.rows) if (r['상호명'] && (r['매식식당'] || r['메모'])) next.set(eatKey(r['상호명']), { name: r['상호명'], meal: !!r['매식식당'], memo: r['메모'] });
   const n = next.size;
   if (merge) for (const [k, mine] of log.map) {
     const e = next.get(k);
@@ -89,7 +92,7 @@ function readLog(t, merge) {
   return n;
 }
 function setLog(name, change) {
-  const k = key(name), e = log.map.get(k) || { name, meal: false, memo: '' };
+  const k = eatKey(name), e = log.map.get(k) || { name, meal: false, memo: '' };
   Object.assign(e, change);
   if (e.meal || e.memo) log.map.set(k, e); else log.map.delete(k);
   saveLog();
@@ -279,14 +282,14 @@ const lists = {
   },
   eat() {
     eatChips();
-    const e = r => log.map.get(key(r['상호명'])) || { meal: false, memo: '' };
+    const e = r => log.map.get(eatKey(r['상호명'])) || { meal: false, memo: '' };
     const rows = table.eat.rows.filter(r => (!view.group || (view.group === '매식식당' ? e(r).meal : view.group === '메모 있음' ? e(r).memo : r['분류'] === view.group)) && match(r, e(r).memo));
     return `<p class="count">${rows.length}곳</p>` + (rows.map(r => {
-      const g = k => r[k], m = e(r), unknown = g('영업시간') === '미확인', num = dial(g('전화번호'));
-      const hours = unknown ? '' : `${g('영업요일')} ${g('영업시간')}${!g('휴무일') ? '' : g('휴무일') === '정보상 없음' ? ' · 휴무 정보 없음' : ' · 휴무 ' + g('휴무일')}${['', '-'].includes(g('브레이크타임')) ? '' : ' · 브레이크타임 ' + g('브레이크타임')}`;
+      const g = k => r[k], m = e(r), unknown = g('영업시간') === '미확인', closed = g('영업시간') === '휴업', num = dial(g('전화번호'));
+      const hours = unknown || closed ? '' : `${g('영업요일')} ${g('영업시간')}${!g('휴무일') ? '' : g('휴무일') === '정보상 없음' ? ' · 휴무 정보 없음' : ' · 휴무 ' + g('휴무일')}${['', '-'].includes(g('브레이크타임')) ? '' : ' · 브레이크타임 ' + g('브레이크타임')}`;
       const note = [g('비고'), g('정보확인수준') === '단일 출처' ? '정보 출처 1곳' : ''].filter(Boolean).join(' · ');
       const map = 'https://map.naver.com/p/search/' + encodeURIComponent('대구 수성구 ' + g('상호명').replace(/\(.*?\)/g, '').trim());
-      return `<section class="card eat ${m.meal ? 'on' : ''}"><h2>${hl(g('상호명'))}</h2><span class="chip">${hl(g('분류'))}</span> ${unknown ? '<span class="chip warn">영업시간 미확인</span>' : ''} <span class="muted">도보 ${esc(g('도보시간'))}분 (${esc(g('도보거리'))}m)</span>
+      return `<section class="card eat ${m.meal ? 'on' : ''}"><h2>${hl(g('상호명'))}</h2><span class="chip">${hl(g('분류'))}</span> ${unknown ? '<span class="chip warn">영업시간 미확인</span>' : ''}${closed ? '<span class="chip warn">휴업 중</span>' : ''} <span class="muted">도보 ${esc(g('도보시간'))}분 (${esc(g('도보거리'))}m)</span>
         <p class="row">${hl(g('주메뉴'))}</p>${hours ? `<p class="row muted">${hl(hours)}</p>` : ''}<p class="muted">${g('주소') === '미확인' ? '주소 미확인' : hl(g('주소'))}</p>${note ? `<p class="muted warn">${hl(note)}</p>` : ''}
         <div class="acts"><button class="btn ${m.meal ? 'on' : ''}" data-act="meal" data-v="${esc(g('상호명'))}" aria-pressed="${m.meal}">${m.meal ? '✓ ' : ''}매식식당</button>${num ? `<a class="btn" href="tel:${num}">${esc(g('전화번호'))}</a>` : ''}<a class="btn" href="${map}" target="_blank" rel="noopener noreferrer">네이버지도</a></div>
         <textarea rows="1" maxlength="1000" data-memo="${esc(g('상호명'))}" placeholder="메모를 적어 두세요" aria-label="${esc(g('상호명'))} 메모">${esc(m.memo)}</textarea></section>`;
@@ -330,7 +333,7 @@ const lists = {
   }
 };
 function eatChips() {
-  const has = f => count(table.eat.rows, r => f(log.map.get(key(r['상호명'])) || {})), kinds = [...new Set(table.eat.rows.map(r => r['분류']))], c = $('#chips'), x = c.scrollLeft;
+  const has = f => count(table.eat.rows, r => f(log.map.get(eatKey(r['상호명'])) || {})), kinds = [...new Set(table.eat.rows.map(r => r['분류']))], c = $('#chips'), x = c.scrollLeft;
   c.innerHTML = [['', '전체 ' + table.eat.rows.length], ['매식식당', '매식식당 ' + has(e => e.meal)], ['메모 있음', '메모 있음 ' + has(e => e.memo)], ...kinds.map(k => [k, k])].map(([v, n]) => `<button data-act="group" data-v="${esc(v)}" class="${v === view.group ? 'on' : ''}">${esc(n)}</button>`).join('');
   c.scrollLeft = x;
 }
