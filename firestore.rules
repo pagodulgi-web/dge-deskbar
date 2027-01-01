@@ -48,6 +48,17 @@ service cloud.firestore {
       allow delete: if admin();
     }
 
+    // 모바일 자료 파일(당직, 전화번호, 업무분장). 관리자만 올리고 지우며, 입장 암호로 들어온 사람만 받을 수 있다.
+    match /files/{id} {
+      allow read: if member();
+      allow create, update: if admin() && id.matches('^staff-[0-9]$')
+        && request.resource.data.keys().hasAll(['text', 'of', 'at']) && request.resource.data.keys().hasOnly(['text', 'of', 'at'])
+        && request.resource.data.text is string && request.resource.data.text.size() <= 250000
+        && request.resource.data.of is int && request.resource.data.of >= 1 && request.resource.data.of <= 10
+        && request.resource.data.at == request.time;
+      allow delete: if admin();
+    }
+
     // 관리자가 숨겨서 보관하는 글과 댓글. 관리자만 볼 수 있고, 보관한 뒤에는 누구도 고칠 수 없다.
     match /hidden/{id} {
       allow read, delete: if admin();

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!-- 게시판만 글 저장소(Firebase)에 연결한다. 직원 자료를 보는 index.html은 계속 자기 주소에만 연결된다. -->
+<!-- 게시판과 자료 받기만 저장소(Firebase)에 연결한다. 직원 자료를 보는 index.html은 계속 자기 주소에만 연결된다. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="strict-origin">
@@ -25,6 +25,7 @@
 <script src="icons.js"></script>
 <script src="common.js"></script>
 <script src="board-config.js"></script>
+<script src="server.js"></script>
 <script src="board.js"></script>
 </body>
 </html>

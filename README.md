@@ -26,9 +26,7 @@
 
 글꼴: 나눔스퀘어라운드(SIL OFL 1.1, © NAVER). 아이콘: Phosphor Icons(MIT).
 
-## PC에서 자료 받기
+## 모바일 자료 받기 (`download.html`)
 
-업무망 PC는 휴대폰과 연결되지 않고 직원 자료는 인터넷에 올릴 수 없으므로, PC판의 **모바일로 보내기**가 자료를 연속 QR 코드에 직접 담아 화면에 띄우고 휴대폰의 **PC에서 받기**(`receive.js`)가 카메라로 읽어 복원합니다. 자료는 서버를 거치지 않고 휴대폰의 localStorage에만 저장됩니다.
-
-- PC판에서 "파일 1개로 저장"한 `.json` 파일을 "파일 불러오기"로 열어도 됩니다.
-- QR 판독: [qr](https://github.com/paulmillr/qr) 0.7.3의 판독 부분(MIT, `lib/qr_LICENSE.txt`)
+- PC판의 "모바일로 받기 > 올릴 파일 만들기"로 만든 파일 1개(.json)를 관리자가 `download.html`에서 올리면, 입장 암호로 들어온 직원이 내려받아 "파일 불러오기"로 엽니다.
+- 파일은 Firestore의 `files`에 저장되며 `firestore.rules`가 지킵니다. **이 저장소에는 절대 올리지 마세요.** 저장소에 올린 파일은 누구나 볼 수 있고 지워도 기록에 남습니다.

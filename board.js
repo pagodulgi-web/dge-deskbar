@@ -1,51 +1,11 @@
 'use strict';
 const MAX = 200, NAME = 10, DAYS = 90, PAGE = 20;
-const DB = `projects/${BOARD.project}/databases/(default)/documents`;
-const API = 'https://firestore.googleapis.com/v1/';
-const EMAIL = { member: 'member@deskbar.example', admin: 'admin@deskbar.example' };   // firestore.rules와 같아야 한다
-
-let session = JSON.parse(store.get('board') || 'null');   // { role, refresh } 암호 자체는 저장하지 않는다
 const mine = JSON.parse(store.get('mine') || '{}');       // 이 휴대폰에서 쓴 글: 글 이름 → 지우기 열쇠
 const liked = JSON.parse(store.get('liked') || '{}');     // 이 휴대폰에서 추천한 글과 댓글
 const open = new Set(), draft = {};                       // 펼친 댓글, 쓰던 댓글
-let token = '', tokenEnd = 0, posts = [], next = null, loading = false, loaded = 0, box = 'posts';   // box: 보고 있는 곳(posts 게시판, hidden 숨긴 글 보관함)
+let posts = [], next = null, loading = false, loaded = 0, box = 'posts';   // box: 보고 있는 곳(posts 게시판, hidden 숨긴 글 보관함)
 
-// ---- 서버 ----
-class Stop extends Error { }   // 사용자에게 그대로 보여 줄 오류
-async function call(url, options) {
-  let r;
-  try { r = await fetch(url, options); } catch { throw new Stop('인터넷에 연결되지 않았습니다. 잠시 뒤 다시 해 주세요'); }
-  const body = await r.json().catch(() => ({}));
-  return { ok: r.ok, status: r.status, body, code: r.ok ? '' : String(((Array.isArray(body) ? body[0] : body).error || {}).message || '') };
-}
-const json = data => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
-
-async function enter(role, password) {
-  const r = await call(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${BOARD.apiKey}`, json({ email: EMAIL[role], password, returnSecureToken: true }));
-  if (!r.ok) throw new Stop(/TOO_MANY/.test(r.code) ? '여러 번 틀려 잠시 막혔습니다. 몇 분 뒤 다시 해 주세요' : /INVALID_LOGIN|INVALID_PASSWORD|EMAIL_NOT_FOUND/.test(r.code) ? '암호가 맞지 않습니다' : '들어가지 못했습니다. 관리자에게 알려 주세요');
-  keep(role, r.body.refreshToken, r.body.idToken, r.body.expiresIn);
-}
-function keep(role, refresh, id, seconds) {
-  session = { role, refresh }; token = id; tokenEnd = Date.now() + (Number(seconds) - 60) * 1000;
-  store.set('board', JSON.stringify(session));
-}
-function leave() { session = null; token = ''; posts = []; next = null; box = 'posts'; store.del('board'); render(); }
-async function pass() {
-  if (token && Date.now() < tokenEnd) return token;
-  const r = await call(`https://securetoken.googleapis.com/v1/token?key=${BOARD.apiKey}`, { method: 'POST', body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: session.refresh }) });
-  if (!r.ok) {
-    if (r.status >= 500 || r.status === 429) throw new Stop('서버가 응답하지 않습니다. 잠시 뒤 다시 해 주세요');
-    leave(); throw new Stop('입장 암호가 바뀌었거나 기간이 지났습니다. 다시 들어와 주세요');
-  }
-  keep(session.role, r.body.refresh_token, r.body.id_token, r.body.expires_in);
-  return token;
-}
-async function db(action, data) {
-  const o = json(data); o.headers.Authorization = 'Bearer ' + await pass();
-  const r = await call(`${API}${DB}:${action}`, o);
-  if (!r.ok) throw new Stop(r.status === 429 ? '오늘 쓸 수 있는 양을 넘었습니다. 내일 다시 해 주세요' : r.status === 403 ? '권한이 없습니다. 나갔다가 다시 들어와 주세요' : '서버에서 처리하지 못했습니다. 잠시 뒤 다시 해 주세요');
-  return r.body;
-}
+function left() { posts = []; next = null; box = 'posts'; render(); }
 const cutoff = () => new Date(Date.now() - DAYS * 864e5).toISOString();
 const where = (fieldPath, op, value) => ({ where: { fieldFilter: { field: { fieldPath }, op, value } } });
 const newest = { orderBy: [{ field: { fieldPath: 'at' }, direction: 'DESCENDING' }] };
@@ -130,10 +90,7 @@ function render() {
   $('#tabs').innerHTML = navHtml('board');
   const admin = session && session.role === 'admin';
   $('#main').innerHTML = !BOARD.project || !BOARD.apiKey ? '<p class="empty">게시판을 준비하고 있습니다</p>'
-    : !session ? `<form class="card load" id="enter"><h2>입장 암호를 넣어 주세요</h2><p>직원에게 안내된 암호를 아는 사람만 글을 읽고 쓸 수 있습니다. 이 휴대폰에서는 한 번만 넣으면 됩니다.</p>
-        <input class="search wide" type="password" id="pw" aria-label="암호" placeholder="암호" autocomplete="current-password" required>
-        <label class="check"><input type="checkbox" id="asadmin"> 관리자로 들어가기</label>
-        <button class="btn main wide">들어가기</button></form>`
+    : !session ? enterForm('직원에게 안내된 암호를 아는 사람만 글을 읽고 쓸 수 있습니다. 이 휴대폰에서는 한 번만 넣으면 됩니다.')
     : `<form class="card" id="write"><input class="search wide by" id="by" maxlength="${NAME}" placeholder="이름 (비워 두면 익명)" aria-label="이름, ${NAME}자까지. 비워 두면 익명" autocomplete="off"><textarea id="text" rows="3" maxlength="${MAX}" placeholder="하고 싶은 말을 적어 주세요" aria-label="글 내용"></textarea>
         <div class="foot"><span class="muted" id="left">0 / ${MAX}</span><button class="btn main" id="send">올리기</button></div>
         <p class="muted">이름은 글마다 마음대로 정할 수 있습니다. 다른 사람의 이름을 쓰거나 연락처, 헐뜯는 말을 적지 마세요.</p></form>

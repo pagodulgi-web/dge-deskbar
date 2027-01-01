@@ -111,7 +111,7 @@ function kindOf(t) {
   return has('기관', '부서', '담당업무') ? 'work' : has('날짜', '책임자', '보조') ? 'duty' : has('부서', '성명', '전화번호') ? 'phone'
     : has('구분', '메뉴') ? 'taste' : has('상호명', '매식식당', '메모') ? 'log' : has('원본번호', '바른번호') ? 'fix' : has('날짜', '메뉴') || has('상호명', '주메뉴') ? 'public' : '';
 }
-/** PC판 "모바일로 보내기"가 만든 묶음 하나를 안에 든 파일들로 푼다. 묶음이 아니면 그대로 돌려준다. */
+/** PC판이 만든 자료 파일 1개(.json)를 안에 든 파일들로 푼다. 그런 파일이 아니면 그대로 돌려준다. */
 async function unbundle(f) {
   if (f.size > 8 << 20) return [f];
   try {
@@ -141,7 +141,7 @@ async function importFiles(files) {
   }
   if (done.some(d => Object.values(STAFF).includes(d)) && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
   render();
-  if (failed.length) await ask(`${done.length ? `불러왔습니다: ${done.join(', ')}\n\n` : ''}불러오지 못했습니다: ${failed.join(', ')}\n\nPC에서 "파일 1개로 저장"한 파일이나 data 폴더의 csv 파일인지 확인해 주세요. 다른 자료는 그대로입니다.`);
+  if (failed.length) await ask(`${done.length ? `불러왔습니다: ${done.join(', ')}\n\n` : ''}불러오지 못했습니다: ${failed.join(', ')}\n\n[자료 파일 받기]에서 내려받은 파일인지 확인해 주세요. 다른 자료는 그대로입니다.`);
   else if (done.length) toast(`불러왔습니다: ${done.join(', ')}`);
 }
 
@@ -177,10 +177,11 @@ function render() {
 /** 검색 중에는 입력 칸을 그대로 두고 결과만 다시 그린다. */
 function body() { const b = $('#body'); if (b) b.innerHTML = lists[view.tab](); }
 
+const getFile = '<div class="bar sub"><a class="btn main" href="download.html">1. 자료 파일 받기</a><button class="btn main" data-act="load">2. 파일 불러오기</button></div>';
 const needFile = () => `<section class="card load"><h2>직원 자료를 불러와 주세요</h2>
-  <p>직원 이름과 연락처는 이 주소에 올려 두지 않았습니다. 한 번 불러오면 이 휴대폰에만 저장되고, 다음부터 바로 보입니다.</p>
-  <ol><li>PC용 데스크바에서 <b>모바일로 보내기</b>를 누릅니다.</li><li>아래 <b>PC에서 받기</b>를 누르고 PC 화면의 QR 코드를 비춥니다. 당직, 전화번호, 업무분장이 한 번에 들어옵니다.</li></ol>
-  <div class="bar sub"><button class="btn main" data-act="receive">PC에서 받기 (QR)</button><button class="btn" data-act="load">파일 불러오기</button></div></section>`;
+  <p>직원 이름과 연락처는 입장 암호가 있어야 받을 수 있습니다. 한 번 불러오면 이 휴대폰에만 저장되고, 다음부터 바로 보입니다.</p>
+  <ol><li><b>자료 파일 받기</b>를 누르고 입장 암호를 넣어 파일을 내려받습니다.</li><li>이 화면으로 돌아와 <b>파일 불러오기</b>로 그 파일을 고릅니다. 파일 1개로 당직, 전화번호, 업무분장이 모두 들어옵니다.</li></ol>
+  ${getFile}</section>`;
 
 // 식단
 const dishes = r => r['메뉴'].split('/').map(x => x.trim()).filter(Boolean);
@@ -228,7 +229,7 @@ const pages = {
   },
   set: () => `<section class="card"><h2>직원 자료</h2>${Object.entries(STAFF).map(([k, n]) => `<div class="state"><span>${n}</span><b>${table[k] ? `${table[k].rows.length}건` : '없음'}</b></div>`).join('')}
     <p class="muted sub">불러온 자료는 이 휴대폰에만 저장되며 인터넷으로 보내지 않습니다. 휴대폰을 남에게 줄 때는 먼저 지워 주세요.</p>
-    <div class="bar sub"><button class="btn main" data-act="receive">PC에서 받기 (QR)</button><button class="btn" data-act="load">파일 불러오기</button><button class="btn" data-act="reset" data-v="staff">직원 자료 지우기</button></div></section>
+    ${getFile}<div class="bar sub"><button class="btn" data-act="reset" data-v="staff">직원 자료 지우기</button></div></section>
     <section class="card"><h2>홈 화면에 추가</h2><p class="muted">아이폰은 사파리의 공유 버튼에서 "홈 화면에 추가", 안드로이드는 크롬 메뉴에서 "홈 화면에 추가"를 누르면 앱처럼 열립니다. 아이폰은 홈 화면에 추가한 앱에서 자료를 불러와야 오래 남습니다. 추가하지 않고 사파리로만 쓰면 한동안 열지 않았을 때 저장한 자료가 지워질 수 있습니다.</p></section>`
 };
 const groupChips = rows => `<div class="chips">${['', ...new Set(rows.map(r => r['부서']))].map(d => `<button data-act="group" data-v="${esc(d)}" class="${d === view.group ? 'on' : ''}">${esc(d || '전체')}</button>`).join('')}</div>`;
@@ -338,7 +339,6 @@ function eatChips() {
 const acts = {
   tab(v) { if (v === view.tab) return scrollTo(0, 0); Object.assign(view, { tab: v, q: '', group: '', dept: '', limit: 60 }); render(); scrollTo(0, 0); },
   load() { $('#file').click(); },
-  async receive() { try { if (!window.openReceive) await script('receive.js'); openReceive(); } catch { toast('받기 화면을 열지 못했습니다. 인터넷 연결을 확인해 주세요'); } },
   more() { view.limit += 100; body(); },
   move(v, n) { view.week = view.month ? monday(new Date(add(view.week, 2).getFullYear(), add(view.week, 2).getMonth() + n, 15)) : add(view.week, 7 * n); render(); },
   today() { view.week = homeWeek(); render(); if (iso(view.week) !== iso(monday(new Date()))) toast('이번 주 식단이 없어 가장 가까운 식단을 보여 드립니다'); },
@@ -382,7 +382,7 @@ $('#file').addEventListener('change', async e => { const f = [...e.target.files]
 // ---- 시작 ----
 (async () => {
   const from = location.hash.slice(1);   // 게시판에서 메뉴를 눌러 돌아온 경우
-  if (from === 'receive') { view.tab = 'set'; history.replaceState(null, '', './'); }
+  if (from === 'load') { view.tab = 'set'; history.replaceState(null, '', './'); }
   if (from in NAV) { view.tab = from; history.replaceState(null, '', './'); }
   for (const k in STAFF) loadStaff(k);
   const a = store.get('taste'), b = store.get('log');
@@ -392,6 +392,5 @@ $('#file').addEventListener('change', async e => { const f = [...e.target.files]
     [table.meal, table.eat] = await Promise.all(['식단표', '식당'].map(async n => { const r = await fetch(`data/${encodeURIComponent(n)}.csv`, { cache: 'no-cache' }); if (!r.ok) throw Error(n); return parse(decode(await r.arrayBuffer())); }));
   } catch { table.meal = table.meal || parse('날짜,메뉴,비고'); table.eat = table.eat || parse('상호명,분류'); toast('식단표와 식당 자료를 받지 못했습니다. 인터넷 연결을 확인해 주세요'); }
   render();
-  if (from === 'receive') acts.receive();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
 })();
