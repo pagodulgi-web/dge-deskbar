@@ -108,3 +108,4 @@ dialog p { white-space: pre-line; margin-bottom: 14px; } dialog .btn { width: 10
 .foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0; } .post .foot { margin: 8px 0 0; min-height: 42px; }
 .post > p { white-space: pre-line; font-size: 17px; } .grow { flex: 1; } button:disabled { opacity: .5; }
 .by { font-size: 15px; } .post .by { display: block; color: var(--c); margin-bottom: 3px; } .search.by { margin: 0 0 8px; font-size: 16px; }
+.btns { display: flex; gap: 6px; flex: none; } .admin { margin: 10px 0 0; }

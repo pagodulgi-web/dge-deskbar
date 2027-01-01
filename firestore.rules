@@ -24,6 +24,19 @@ service cloud.firestore {
         && hashing.sha256(request.resource.data.key).toHexString().lower() == resource.data.del;
 
       allow delete: if admin();
+
+      // 숨긴 글 되돌리기: 보관함에 있는 내용 그대로만 되돌릴 수 있다.
+      allow create: if admin() && exists(/databases/$(db)/documents/hidden/$(id))
+        && request.resource.data.diff(get(/databases/$(db)/documents/hidden/$(id)).data).affectedKeys().hasOnly(['hid'])
+        && !('hid' in request.resource.data);
+    }
+
+    // 관리자가 숨겨서 보관하는 글. 관리자만 볼 수 있고, 원래 글 그대로만 옮길 수 있으며, 보관한 뒤에는 누구도 고칠 수 없다.
+    match /hidden/{id} {
+      allow read, delete: if admin();
+      allow create: if admin() && exists(/databases/$(db)/documents/posts/$(id))
+        && request.resource.data.diff(get(/databases/$(db)/documents/posts/$(id)).data).affectedKeys().hasOnly(['hid'])
+        && request.resource.data.hid == request.time;
     }
   }
 }
