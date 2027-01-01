@@ -95,7 +95,7 @@ function when(s) {
   return d.toDateString() === now.toDateString() ? `오늘 ${time}` : `${d.getMonth() + 1}월 ${d.getDate()}일 ${time}`;
 }
 function render() {
-  $('#head').innerHTML = `<span class="badge">${svg('board')}</span><div><h1>익명 게시판</h1><p>짧은 글을 편하게 남겨 보세요</p></div>`;
+  $('#head').innerHTML = `<span class="badge">${svg('board')}</span><div><h1>익명 게시판(건의사항)</h1><p>짧은 글을 편하게 남겨 보세요</p></div>`;
   $('#tabs').innerHTML = navHtml('board');
   const admin = session && session.role === 'admin';
   $('#main').innerHTML = !BOARD.project || !BOARD.apiKey ? '<p class="empty">게시판을 준비하고 있습니다</p>'
