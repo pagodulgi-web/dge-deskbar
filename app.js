@@ -1,6 +1,4 @@
 'use strict';
-const $ = s => document.querySelector(s);
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const key = s => s.replace(/\s+/g, '');
 const WEEK = '일월화수목금토';
 const pad = n => String(n).padStart(2, '0');
@@ -49,11 +47,6 @@ const dept = s => last(DEPTS.findIndex(d => d.includes(s)), DEPTS.length);
 const office = s => last(OFFICES.findIndex(o => s.startsWith(o)), OFFICES.length);
 
 // ---- 이 휴대폰에만 저장하는 것 ----
-const store = {
-  get: k => { try { return localStorage.getItem('deskbar.' + k); } catch { return null; } },
-  set: (k, v) => { try { localStorage.setItem('deskbar.' + k, v); return true; } catch { toast('이 휴대폰에 저장하지 못했습니다. 저장 공간이나 개인정보 보호 모드를 확인해 주세요'); return false; } },
-  del: k => { try { localStorage.removeItem('deskbar.' + k); } catch { } }
-};
 const STAFF = { duty: '당직명령표', phone: '전화번호', work: '업무분장표' };
 const table = {};
 function loadStaff(k) {
@@ -103,18 +96,6 @@ function setLog(name, change) {
 }
 
 // ---- 알림, 물어보기, 파일 ----
-let toastTimer;
-function toast(text) { const t = $('#toast'); t.textContent = text; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 3500); }
-function ask(text, ...choices) {
-  const d = $('#ask');
-  d.innerHTML = `<p>${esc(text)}</p>` + choices.map((c, i) => `<button class="btn ${i ? '' : 'main'}" value="${i}">${esc(c)}</button>`).join('') + '<button class="btn" value="-1">취소</button>';
-  d.returnValue = '-1';
-  return new Promise(done => {
-    d.onclick = e => { const b = e.target.closest('button'); if (b) d.close(b.value); };
-    d.onclose = () => done(Number(d.returnValue || -1));
-    d.showModal();
-  });
-}
 async function share(name, text) {
   const file = new File([text], name, { type: 'text/csv' });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -156,14 +137,13 @@ async function importFiles(files) {
 
 // ---- 화면 ----
 const TABS = {
-  meal: ['식단', '식단표', '메뉴를 눌러 선호·비선호를 표시하세요', 'ill_meal'],
-  eat: ['식당', '근처 식당', '매식식당 체크와 메모는 바로 저장됩니다', 'day_out'],
-  duty: ['당직', '당직명령표', '날짜를 누르면 자세히 보입니다', 'ill_duty'],
-  phone: ['전화', '청내 전화번호', '번호를 누르면 전화를 겁니다', 'ill_phone'],
-  work: ['업무', '업무분장표', '하는 일이나 이름으로 찾아보세요', 'ill_work'],
-  set: ['', '자료 관리', '이 휴대폰에 저장된 자료', '']
+  meal: ['식단표', '메뉴를 눌러 선호·비선호를 표시하세요', 'ill_meal'],
+  eat: ['근처 식당', '매식식당 체크와 메모는 바로 저장됩니다', 'day_out'],
+  duty: ['당직명령표', '날짜를 누르면 자세히 보입니다', 'ill_duty'],
+  phone: ['청내 전화번호', '번호를 누르면 전화를 겁니다', 'ill_phone'],
+  work: ['업무분장표', '하는 일이나 이름으로 찾아보세요', 'ill_work'],
+  set: ['자료 관리', '이 휴대폰에 저장된 자료', '']
 };
-const svg = k => `<svg viewBox="0 0 256 256" aria-hidden="true"><path d="${ICONS[k][0]}" fill="currentColor" opacity=".22"/><path d="${ICONS[k][1]}" fill="currentColor"/></svg>`;
 const view = { tab: 'meal', month: false, q: '', limit: 60, group: '', org: '본청', dept: '', day: null, week: null, dutyMonth: null, open: new Set(), tasteOpen: false };
 const words = () => view.q.toLowerCase().split(/\s+/).filter(Boolean);
 /** 검색어를 노란색으로 표시한 안전한 HTML */
@@ -178,9 +158,9 @@ const search = cue => `<input class="search" type="search" id="q" placeholder="$
 
 function render() {
   document.body.dataset.tab = view.tab;
-  const [, title, sub, ill] = TABS[view.tab];
+  const [title, sub, ill] = TABS[view.tab];
   $('#head').innerHTML = (ill ? `<img src="img/${ill}.png" alt="">` : '') + `<div><h1>${title}</h1><p>${sub}</p></div><button data-act="tab" data-v="set" aria-label="자료 관리">${svg('set')}</button>`;
-  $('#tabs').innerHTML = Object.keys(TABS).filter(k => k !== 'set').map(k => `<button data-act="tab" data-v="${k}" ${k === view.tab ? 'aria-current="page"' : ''}>${svg(k)}${TABS[k][0]}</button>`).join('');
+  $('#tabs').innerHTML = navHtml(view.tab);
   $('#main').innerHTML = view.tab in STAFF && !table[view.tab] ? needFile() : pages[view.tab]();
   body();
 }
@@ -373,6 +353,10 @@ const acts = {
   open(v) { view.open.has(v) ? view.open.delete(v) : view.open.add(v); body(); },
   copy(v) { (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(() => toast(`${v} 번호를 복사했습니다`), () => toast('복사하지 못했습니다')); }
 };
+document.addEventListener('click', e => {
+  const n = e.target.closest('[data-nav]');
+  if (n && n.dataset.nav !== 'board') { e.preventDefault(); history.replaceState(null, '', './'); acts.tab(n.dataset.nav); }
+});
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) acts[b.dataset.act](b.dataset.v, Number(b.dataset.n), b); });
 document.addEventListener('input', e => {
   const t = e.target;
@@ -386,6 +370,8 @@ $('#file').addEventListener('change', async e => { const f = [...e.target.files]
 
 // ---- 시작 ----
 (async () => {
+  const from = location.hash.slice(1);   // 게시판에서 메뉴를 눌러 돌아온 경우
+  if (from in NAV) { view.tab = from; history.replaceState(null, '', './'); }
   for (const k in STAFF) loadStaff(k);
   const a = store.get('taste'), b = store.get('log');
   if (a) readTaste(parse(a), false);

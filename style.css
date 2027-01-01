@@ -10,6 +10,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 button { border: 0; background: none; padding: 0; cursor: pointer; text-align: inherit; }
 :focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
 p, h1, h2, h3 { margin: 0; } b, h1, h2, h3 { font-weight: 700; }
+[data-tab=board] { --c: #a83269; --soft: #fae9f1; }
 .hide { display: none !important; }
 
 header { display: flex; align-items: center; gap: 12px; padding: calc(10px + env(safe-area-inset-top)) 16px 10px; background: linear-gradient(var(--soft), var(--bg)); }
@@ -22,7 +23,7 @@ header svg { width: 26px; height: 26px; }
 main { padding: 4px 14px calc(92px + env(safe-area-inset-bottom)); min-height: 70vh; }
 
 nav { position: fixed; z-index: 5; inset: auto 0 0; display: flex; background: #fff; border-top: 1px solid var(--line); padding: 5px 4px calc(5px + env(safe-area-inset-bottom)); }
-nav button { flex: 1; min-height: 52px; text-align: center; font-size: 12px; color: var(--muted); border-radius: 12px; }
+nav a { flex: 1; min-height: 52px; text-align: center; font-size: 12px; color: var(--muted); border-radius: 12px; text-decoration: none; white-space: nowrap; }
 nav svg { display: block; width: 26px; height: 26px; margin: 3px auto 1px; }
 nav [aria-current] { color: var(--c); font-weight: 700; background: var(--soft); }
 
@@ -99,3 +100,10 @@ textarea { display: block; width: 100%; min-height: 46px; padding: 10px 12px; bo
 dialog { border: 0; border-radius: 20px; padding: 20px; width: min(92vw, 400px); margin: auto; color: inherit; } dialog::backdrop { background: rgba(20, 28, 45, .45); }
 dialog p { white-space: pre-line; margin-bottom: 14px; } dialog .btn { width: 100%; margin-top: 8px; text-align: center; min-height: 46px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* 게시판 */
+.badge { width: 54px; height: 54px; border-radius: 18px; background: #fff; color: var(--c); display: grid; place-items: center; } header .badge svg { width: 34px; height: 34px; }
+.wide { width: 100%; text-align: center; } .search.wide { text-align: left; margin-top: 14px; }
+.check { display: flex; align-items: center; gap: 8px; min-height: 48px; font-size: 15px; } .check input { width: 20px; height: 20px; accent-color: var(--c); }
+.foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0; } .post .foot { margin: 8px 0 0; min-height: 42px; }
+.post > p { white-space: pre-line; font-size: 17px; } .grow { flex: 1; } button:disabled { opacity: .5; }

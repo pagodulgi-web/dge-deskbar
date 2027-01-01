@@ -1,0 +1,28 @@
+rules_version = '2';
+// 데스크바 익명 게시판. 정해 둔 두 계정(입장 암호용, 관리자용)으로 들어온 사람만 쓸 수 있다.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function admin() { return request.auth != null && request.auth.token.email == 'admin@deskbar.example'; }
+    function member() { return admin() || (request.auth != null && request.auth.token.email == 'member@deskbar.example'); }
+
+    match /posts/{id} {
+      allow read: if member();
+
+      // 글에는 내용, 서버 시각, 지우기 확인값만 저장된다. 작성자를 알 수 있는 값은 넣을 수 없다.
+      allow create: if member()
+        && request.resource.data.keys().hasAll(['text', 'at', 'del']) && request.resource.data.keys().hasOnly(['text', 'at', 'del'])
+        && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 200
+        && request.resource.data.at == request.time
+        && request.resource.data.del is string && request.resource.data.del.matches('^[0-9a-f]{64}$');
+
+      // 쓴 사람의 휴대폰에만 있는 열쇠를 내면 내용을 비울 수 있다. 내용을 고치는 것은 누구도 할 수 없다.
+      allow update: if member()
+        && request.resource.data.keys().hasOnly(['text', 'at', 'del', 'key'])
+        && request.resource.data.text == '' && request.resource.data.at == resource.data.at && request.resource.data.del == resource.data.del
+        && request.resource.data.key is string
+        && hashing.sha256(request.resource.data.key).toHexString().lower() == resource.data.del;
+
+      allow delete: if admin();
+    }
+  }
+}
