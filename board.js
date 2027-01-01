@@ -1,5 +1,5 @@
 'use strict';
-const MAX = 200, DAYS = 90, PAGE = 50;
+const MAX = 200, NAME = 10, DAYS = 90, PAGE = 50;
 const DB = `projects/${BOARD.project}/databases/(default)/documents`;
 const API = 'https://firestore.googleapis.com/v1/';
 const EMAIL = { member: 'member@deskbar.example', admin: 'admin@deskbar.example' };   // firestore.rules와 같아야 한다
@@ -49,7 +49,7 @@ async function query(op, extra) {
   const rows = await db('runQuery', { structuredQuery: {
     from: [{ collectionId: 'posts' }], orderBy: [{ field: { fieldPath: 'at' }, direction: 'DESCENDING' }],
     where: { fieldFilter: { field: { fieldPath: 'at' }, op, value: { timestampValue: cutoff() } } }, ...extra } });
-  return rows.filter(r => r.document).map(({ document: d }) => ({ name: d.name, id: d.name.split('/').pop(), text: d.fields.text.stringValue, at: d.fields.at.timestampValue, del: d.fields.del.stringValue, gone: 'key' in d.fields }));
+  return rows.filter(r => r.document).map(({ document: d }) => ({ name: d.name, id: d.name.split('/').pop(), text: d.fields.text.stringValue, by: d.fields.name ? d.fields.name.stringValue : '', at: d.fields.at.timestampValue, del: d.fields.del.stringValue, gone: 'key' in d.fields }));
 }
 
 async function load(more) {
@@ -69,11 +69,11 @@ const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')
 const sha = async s => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
 const personal = s => /(^|\D)(0\d{1,2}[-. ]?\d{3,4}[-. ]?\d{4}|\d{3,4}-\d{4}|\d{6}-?[1-8]\d{6})(?!\d)/.test(s);
 
-async function write(text) {
+async function write(text, by) {
   const id = hex(crypto.getRandomValues(new Uint8Array(10))), secret = hex(crypto.getRandomValues(new Uint8Array(16)));
   // 열쇠를 먼저 보관해야 보내는 도중에 끊겨도 지울 수 있다
   mine[id] = secret; store.set('mine', JSON.stringify(mine));
-  await db('commit', { writes: [{ update: { name: `${DB}/posts/${id}`, fields: { text: { stringValue: text }, del: { stringValue: await sha(secret) } } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }] });
+  await db('commit', { writes: [{ update: { name: `${DB}/posts/${id}`, fields: { text: { stringValue: text }, del: { stringValue: await sha(secret) }, ...(by ? { name: { stringValue: by } } : {}) } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }] });
 }
 async function erase(p) {
   await db('commit', { writes: [session.role === 'admin' ? { delete: p.name } : { update: { name: p.name, fields: { text: { stringValue: '' }, at: { timestampValue: p.at }, del: { stringValue: p.del }, key: { stringValue: mine[p.id] } } }, currentDocument: { exists: true } }] });
@@ -95,7 +95,7 @@ function when(s) {
   return d.toDateString() === now.toDateString() ? `오늘 ${time}` : `${d.getMonth() + 1}월 ${d.getDate()}일 ${time}`;
 }
 function render() {
-  $('#head').innerHTML = `<span class="badge">${svg('board')}</span><div><h1>익명 게시판</h1><p>이름 없이 짧은 글을 남겨 보세요</p></div>`;
+  $('#head').innerHTML = `<span class="badge">${svg('board')}</span><div><h1>익명 게시판</h1><p>짧은 글을 편하게 남겨 보세요</p></div>`;
   $('#tabs').innerHTML = navHtml('board');
   const admin = session && session.role === 'admin';
   $('#main').innerHTML = !BOARD.project || !BOARD.apiKey ? '<p class="empty">게시판을 준비하고 있습니다</p>'
@@ -103,16 +103,16 @@ function render() {
         <input class="search wide" type="password" id="pw" aria-label="암호" placeholder="암호" autocomplete="current-password" required>
         <label class="check"><input type="checkbox" id="asadmin"> 관리자로 들어가기</label>
         <button class="btn main wide">들어가기</button></form>`
-    : `<form class="card" id="write"><textarea id="text" rows="3" maxlength="${MAX}" placeholder="하고 싶은 말을 적어 주세요" aria-label="글 내용"></textarea>
+    : `<form class="card" id="write"><input class="search wide by" id="by" maxlength="${NAME}" placeholder="이름 (비워 두면 익명)" aria-label="이름, ${NAME}자까지. 비워 두면 익명" autocomplete="off"><textarea id="text" rows="3" maxlength="${MAX}" placeholder="하고 싶은 말을 적어 주세요" aria-label="글 내용"></textarea>
         <div class="foot"><span class="muted" id="left">0 / ${MAX}</span><button class="btn main" id="send">올리기</button></div>
-        <p class="muted">이름과 연락처, 다른 사람을 헐뜯는 말은 적지 마세요. 화면에 작성자는 나오지 않지만 글은 구글 서버에 저장되며, 그 서버에는 접속 기록이 남을 수 있습니다.</p></form>
+        <p class="muted">이름은 글마다 마음대로 정할 수 있습니다. 다른 사람의 이름을 쓰거나 연락처, 헐뜯는 말을 적지 마세요. 글은 구글 서버에 저장되며, 그 서버에는 접속 기록이 남을 수 있습니다.</p></form>
       <div class="bar"><span class="grow count">최근 ${DAYS}일 글</span><button class="btn" data-act="reload">새로고침</button><button class="btn" data-act="leave">나가기</button></div>
       ${admin ? `<div class="card"><b>관리자</b><p class="muted">모든 글을 지울 수 있습니다. ${DAYS}일이 지난 글은 화면에서만 숨겨지므로, 아래 버튼으로 서버에서도 지워 주세요.</p><button class="btn" data-act="purge">${DAYS}일 지난 글 지우기</button></div>` : ''}
       <div id="list"><p class="empty">불러오는 중입니다</p></div>`;
 }
 function list() {
   const el = $('#list'); if (!el) return;
-  el.innerHTML = (posts.map(p => `<article class="card post"><p>${esc(p.text)}</p><div class="foot"><span class="muted">${when(p.at)}${mine[p.id] ? ' · 내가 쓴 글' : ''}</span>${mine[p.id] || session.role === 'admin' ? `<button class="btn" data-act="erase" data-v="${esc(p.id)}">지우기</button>` : ''}</div></article>`).join('') || '<p class="empty">아직 글이 없습니다. 첫 글을 남겨 보세요</p>')
+  el.innerHTML = (posts.map(p => `<article class="card post"><b class="by">${esc(p.by || '익명')}</b><p>${esc(p.text)}</p><div class="foot"><span class="muted">${when(p.at)}${mine[p.id] ? ' · 내가 쓴 글' : ''}</span>${mine[p.id] || session.role === 'admin' ? `<button class="btn" data-act="erase" data-v="${esc(p.id)}">지우기</button>` : ''}</div></article>`).join('') || '<p class="empty">아직 글이 없습니다. 첫 글을 남겨 보세요</p>')
     + (next ? '<button class="btn more" data-act="older">이전 글 더 보기</button>' : '');
 }
 /** 처리하는 동안 두 번 눌리지 않게 하고, 실패하면 이유를 알린다. */
@@ -138,10 +138,10 @@ document.addEventListener('submit', e => {
   const button = e.target.querySelector('button');
   if (e.target.id === 'enter') run(button, async () => { await enter($('#asadmin').checked ? 'admin' : 'member', $('#pw').value); render(); await load(); });
   if (e.target.id === 'write') run(button, async () => {
-    const t = $('#text'), text = t.value.trim();
+    const t = $('#text'), text = t.value.trim(), by = $('#by').value.trim();
     if (!text) return toast('내용을 적어 주세요');
-    if (personal(text) && await ask('전화번호나 주민등록번호처럼 보이는 숫자가 있습니다. 그래도 올릴까요?', '고치기', '그대로 올리기') !== 1) return;
-    await write(text); t.value = ''; $('#left').textContent = `0 / ${MAX}`; toast('올렸습니다'); await load();
+    if ((personal(text) || personal(by)) && await ask('전화번호나 주민등록번호처럼 보이는 숫자가 있습니다. 그래도 올릴까요?', '고치기', '그대로 올리기') !== 1) return;
+    await write(text, by); t.value = ''; $('#by').value = ''; $('#left').textContent = `0 / ${MAX}`; toast('올렸습니다'); await load();
   });
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && session) run(null, () => load()); });
