@@ -5,38 +5,55 @@ service cloud.firestore {
     function admin() { return request.auth != null && request.auth.token.email == 'admin@deskbar.example'; }
     function member() { return admin() || (request.auth != null && request.auth.token.email == 'member@deskbar.example'); }
 
+    // 새 글과 댓글: 내용(200자), 서버 시각, 지우기 확인값, 그리고 쓴 사람이 적었을 때만 이름(10자)이 저장된다.
+    function written(d, keys) {
+      return d.keys().hasAll(['text', 'at', 'del']) && d.keys().hasOnly(keys)
+        && d.text is string && d.text.size() > 0 && d.text.size() <= 200
+        && (!('name' in d) || (d.name is string && d.name.size() > 0 && d.name.size() <= 10))
+        && d.at == request.time
+        && d.del is string && d.del.matches('^[0-9a-f]{64}$');
+    }
+    // 지우기: 쓴 사람의 휴대폰에만 있는 열쇠를 내면 내용과 이름을 비울 수 있다.
+    function erased(d, old) {
+      return d.keys().hasOnly(['text', 'at', 'del', 'key', 'post'])
+        && d.text == '' && d.at == old.at && d.del == old.del && d.get('post', '') == old.get('post', '')
+        && d.key is string && hashing.sha256(d.key).toHexString().lower() == old.del;
+    }
+    // 추천: 추천 수만 한 번에 1씩 바꿀 수 있다. 내용을 고치는 것은 누구도 할 수 없다.
+    function liked(d, old) {
+      return d.diff(old).affectedKeys().hasOnly(['likes']) && !('key' in old)
+        && d.likes is int && d.likes >= 0
+        && (d.likes == old.get('likes', 0) + 1 || d.likes == old.get('likes', 0) - 1);
+    }
+    // 숨기기와 되돌리기: 원래 내용 그대로만 옮길 수 있다.
+    function same(d, other) { return d.diff(other).affectedKeys().hasOnly(['hid']); }
+
     match /posts/{id} {
       allow read: if member();
-
-      // 글에는 내용, 서버 시각, 지우기 확인값, 그리고 쓴 사람이 적었을 때만 이름(10자까지)이 저장된다.
-      allow create: if member()
-        && request.resource.data.keys().hasAll(['text', 'at', 'del']) && request.resource.data.keys().hasOnly(['text', 'at', 'del', 'name'])
-        && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 200
-        && (!('name' in request.resource.data) || (request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 10))
-        && request.resource.data.at == request.time
-        && request.resource.data.del is string && request.resource.data.del.matches('^[0-9a-f]{64}$');
-
-      // 쓴 사람의 휴대폰에만 있는 열쇠를 내면 내용과 이름을 지울 수 있다. 내용을 고치는 것은 누구도 할 수 없다.
-      allow update: if member()
-        && request.resource.data.keys().hasOnly(['text', 'at', 'del', 'key'])
-        && request.resource.data.text == '' && request.resource.data.at == resource.data.at && request.resource.data.del == resource.data.del
-        && request.resource.data.key is string
-        && hashing.sha256(request.resource.data.key).toHexString().lower() == resource.data.del;
-
+      allow create: if member() && written(request.resource.data, ['text', 'at', 'del', 'name']);
+      allow create: if admin() && !('hid' in request.resource.data) && !('post' in request.resource.data)
+        && same(request.resource.data, get(/databases/$(db)/documents/hidden/$(id)).data);
+      allow update: if member() && (erased(request.resource.data, resource.data) || liked(request.resource.data, resource.data));
       allow delete: if admin();
-
-      // 숨긴 글 되돌리기: 보관함에 있는 내용 그대로만 되돌릴 수 있다.
-      allow create: if admin() && exists(/databases/$(db)/documents/hidden/$(id))
-        && request.resource.data.diff(get(/databases/$(db)/documents/hidden/$(id)).data).affectedKeys().hasOnly(['hid'])
-        && !('hid' in request.resource.data);
     }
 
-    // 관리자가 숨겨서 보관하는 글. 관리자만 볼 수 있고, 원래 글 그대로만 옮길 수 있으며, 보관한 뒤에는 누구도 고칠 수 없다.
+    match /comments/{id} {
+      allow read: if member();
+      allow create: if member() && written(request.resource.data, ['text', 'at', 'del', 'name', 'post'])
+        && request.resource.data.post is string && request.resource.data.post.matches('^[0-9a-f]{20}$')
+        && exists(/databases/$(db)/documents/posts/$(request.resource.data.post));
+      allow create: if admin() && !('hid' in request.resource.data) && 'post' in request.resource.data
+        && same(request.resource.data, get(/databases/$(db)/documents/hidden/$(id)).data);
+      allow update: if member() && (erased(request.resource.data, resource.data) || liked(request.resource.data, resource.data));
+      allow delete: if admin();
+    }
+
+    // 관리자가 숨겨서 보관하는 글과 댓글. 관리자만 볼 수 있고, 보관한 뒤에는 누구도 고칠 수 없다.
     match /hidden/{id} {
       allow read, delete: if admin();
-      allow create: if admin() && exists(/databases/$(db)/documents/posts/$(id))
-        && request.resource.data.diff(get(/databases/$(db)/documents/posts/$(id)).data).affectedKeys().hasOnly(['hid'])
-        && request.resource.data.hid == request.time;
+      allow create: if admin() && request.resource.data.hid == request.time
+        && (('post' in request.resource.data && same(request.resource.data, get(/databases/$(db)/documents/comments/$(id)).data))
+         || (!('post' in request.resource.data) && same(request.resource.data, get(/databases/$(db)/documents/posts/$(id)).data)));
     }
   }
 }
